@@ -7,7 +7,9 @@
 
 - `sheets/<name>.jpg` — الشيت الأصلي: 4 أعمدة × 2 صفوف = 8 فريمات على خلفية بيضا (1152×864، و`sneak` 864×1152).
 - `frames/<name>/01.png … 08.png` — الفريمات مقطّعة PNG بـalpha شفاف، كلهم على نفس الكانفاس فنفس الحركة (المكان اللي رسمهم فيه الفنان محفوظ)، والخلفية الشفافة تاع الداخل (بين اليد والجسم، بين الأجنحة) محيّدة كذلك.
+- `smooth/<name>/00.png … 31.png` — الفريمات الناعمة: 32 فريم لكل حركة (672 فريم).
 - `tools/slice.py` — السكربت اللي دار التقطيع (ImageMagick + Python). يعاود يصلّح كلشي: `python3 tools/slice.py` (يحتاج `convert` تاع ImageMagick و`identify`).
+- `tools/smooth.py` — يزيد الفريمات البينية: 8 فريمات → 32 فريم.
 - `slices.json` — مقاسات الكانفاس تاع كل حركة (المكان تاع كل فريم).
 
 ## ترتيب الفريمات
@@ -44,6 +46,14 @@
 
 Crystal dragon mascot of SAKKA LABS: dark suit with an "S" chest mark, cyan/violet crystal spikes, bat-like crystal wings.
 21 actions × 8 frames, sliced to transparent PNG (`frames/`), aligned per action.
+
+## Smooth frames (`smooth/`)
+
+كل حركة ولّت فيها 32 فريم ناعم بدل 8 عبر `tools/smooth.py`: بين كل فريمين متتاليين (وحتى من 08 إلى 01) ثلاثة فريمات مذابة 25% و50% و75%. الفريمات الأصلية باقية في `frames/`.
+
+- `smooth/<name>/00.png` … `31.png` — 21 حركة × 32 فريم = 672 فريم PNG شفاف.
+- لتوليدهم: `python3 tools/smooth.py` (يحتاج ImageMagick).
+- الفريم 0، 4، 8، ... 28 هو الفريم الأصلي؛ والباقي فريمات بينية. الحركة الكاملة = 32 فريم، ولو تعرضها على 24 إطار/ثانية تدي ~1.3 ثانية للدورة.
 
 ## License
 

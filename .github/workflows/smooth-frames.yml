@@ -1,0 +1,39 @@
+name: Smooth frames
+
+on:
+  push:
+    paths:
+      - tools/smooth.py
+      - .github/workflows/smooth-frames.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smooth-frames
+  cancel-in-progress: true
+
+jobs:
+  smooth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install ImageMagick
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+      - name: Build smooth frames
+        run: python3 tools/smooth.py
+      - name: Commit smooth frames
+        run: |
+          git config user.name "sako-studio-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add smooth
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+          else
+            git commit -m "Add smooth in-between frames (32 per action)"
+            git push
+          fi
