@@ -34,26 +34,25 @@ export const SAKO_ACTIONS = [
 
 export type SakoAction = (typeof SAKO_ACTIONS)[number];
 
-// 8 original frames per action. tools/smooth.py adds 4 smooth frames per
-// original frame (public/smooth/<action>/00.png .. 31.png), and smooth/28.png
-// is the last original frame (08.png).
-const ORIGINAL_FRAMES = 8;
-const LAST_POSE_FRAME = 28;
+// tools/interpolate.py turns the 29 smooth frames (smooth/00.png .. 28.png)
+// into dense poses in public/dense/<action>/00.png .. (poseCount - 1).png,
+// about 20 different poses per second of video.
+const SMOOTH_LAST = 28;
 
 export type SakoCharacterProps = {
   /** One of the 21 Sako actions. */
   action: SakoAction;
   /**
-   * Length of the scene in frames. The action is stretched over this whole
-   * length: smooth frame 0 starts at scene frame 0 and the last pose
-   * (smooth frame 28) arrives exactly at the last scene frame.
+   * Length of the action in frames. The poses are spread over this whole
+   * length: pose 0 starts on frame 0 and the last pose arrives on the last
+   * frame of the action.
    */
   durationInFrames?: number;
-  /** Fallback speed when durationInFrames is not given (default 8). */
-  fps?: number;
+  /** Number of dense poses in public/dense/<action>/. */
+  poseCount?: number;
   /** Square container size in pixels (default 550). */
   size?: number;
-  /** Breathing after the action ends (only if the scene outlasts it, default true). */
+  /** Breathing when the scene outlasts the action (default true). */
   breathe?: boolean;
 };
 
@@ -69,43 +68,33 @@ const IMG_STYLE: React.CSSProperties = {
   userSelect: 'none',
 };
 
-const smoothSrc = (action: SakoAction, frame: number) =>
-  staticFile(`smooth/${action}/${String(frame).padStart(2, '0')}.png`);
-
 export const SakoCharacter: React.FC<SakoCharacterProps> = ({
   action,
   durationInFrames,
-  fps = 8,
+  poseCount = 29,
   size = 550,
   breathe = true,
 }) => {
   const frame = useCurrentFrame();
   const {fps: videoFps} = useVideoConfig();
 
-  // Default length: the original 8-frame action at `fps` (about 1 s at fps=8).
-  const sceneFrames = Math.max(
+  // Default length: 29 poses at about 8 poses per second (~1 s).
+  const actionFrames = Math.max(
     1,
-    durationInFrames ??
-      Math.round((videoFps * ORIGINAL_FRAMES) / Math.max(1, fps)),
+    durationInFrames ?? Math.round((videoFps * 8) / 8),
   );
-  const lastFrame = sceneFrames - 1;
+  const lastFrame = actionFrames - 1;
+  const lastPose = Math.max(0, poseCount - 1);
 
-  // Position inside the smooth frames, 0 .. 28, spread evenly over the scene.
-  // frame 0 -> smooth 0, lastFrame -> smooth 28, no loop, no speed-up.
-  const rawPos =
+  // Spread the poses evenly: frame 0 -> pose 0, lastFrame -> last pose.
+  const pose =
     lastFrame > 0
-      ? (frame * LAST_POSE_FRAME) / lastFrame
-      : LAST_POSE_FRAME;
-  const pos = Math.min(LAST_POSE_FRAME, Math.max(0, rawPos));
-  const baseFrame = Math.min(LAST_POSE_FRAME, Math.floor(pos));
-  const nextFrame = Math.min(LAST_POSE_FRAME, baseFrame + 1);
-  // Small cross-fade toward the next smooth frame so the slow motion looks
-  // continuous on the long scenes (fly, code) without new assets.
-  const blend = nextFrame === baseFrame ? 0 : pos - baseFrame;
+      ? Math.min(lastPose, Math.floor((frame * lastPose) / lastFrame))
+      : lastPose;
 
   // Only if the scene outlasts the action: hold the last pose with a subtle
-  // idle breath. Normally the last pose lands on the last scene frame, so the
-  // breath has no visible effect.
+  // idle breath. Normally the last pose lands on the last action frame, so
+  // the breath has no visible effect.
   const idleFrame = Math.max(0, frame - lastFrame);
   const idleRamp = breathe
     ? interpolate(idleFrame, [0, 12], [0, 1], {
@@ -132,13 +121,14 @@ export const SakoCharacter: React.FC<SakoCharacterProps> = ({
           'drop-shadow(0 14px 26px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 26px rgba(34, 211, 238, 0.35))',
       }}
     >
-      <Img src={smoothSrc(action, baseFrame)} style={IMG_STYLE} />
-      {blend > 0 ? (
-        <Img
-          src={smoothSrc(action, nextFrame)}
-          style={{...IMG_STYLE, opacity: blend}}
-        />
-      ) : null}
+      <Img
+        src={staticFile(
+          `dense/${action}/${String(pose).padStart(2, '0')}.png`,
+        )}
+        style={IMG_STYLE}
+      />
     </div>
   );
 };
+
+export {SMOOTH_LAST};
