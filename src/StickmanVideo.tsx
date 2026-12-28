@@ -298,10 +298,13 @@ const CaptionCard: React.FC<{text: string; durationInFrames: number}> = ({
   );
 };
 
+const SCENE_FADE_FRAMES = 10;
+
 const SceneLayer: React.FC<{
   action: SakoAction;
+  durationInFrames: number;
   flyIn?: boolean;
-}> = ({action, flyIn = false}) => {
+}> = ({action, durationInFrames, flyIn = false}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
 
@@ -309,12 +312,19 @@ const SceneLayer: React.FC<{
     ? spring({frame, fps, config: {damping: 16, mass: 0.8, stiffness: 90}})
     : 1;
   const translateY = flyIn ? interpolate(enter, [0, 1], [-460, 0]) : 0;
-  const opacity = flyIn
-    ? interpolate(frame, [0, 10], [0, 1], {
-        extrapolateLeft: 'clamp',
-        extrapolateRight: 'clamp',
-      })
-    : 1;
+  // Soft fade in at the scene start and fade out at the scene end, so the
+  // change from one action to the next is smooth with no hard cut.
+  const fadeIn = interpolate(frame, [0, SCENE_FADE_FRAMES], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const fadeOut = interpolate(
+    frame,
+    [Math.max(0, durationInFrames - SCENE_FADE_FRAMES), durationInFrames],
+    [1, 0],
+    {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
+  );
+  const opacity = fadeIn * fadeOut;
 
   return (
     <AbsoluteFill
@@ -332,7 +342,7 @@ const SceneLayer: React.FC<{
           justifyContent: 'center',
         }}
       >
-        <SakoCharacter action={action} fps={8} size={550} />
+        <SakoCharacter action={action} fps={8} size={550} breathe />
       </div>
     </AbsoluteFill>
   );
@@ -356,7 +366,11 @@ export const StickmanVideo: React.FC = () => {
           from={scene.from}
           durationInFrames={scene.durationInFrames}
         >
-          <SceneLayer action={scene.action} flyIn={scene.flyIn} />
+          <SceneLayer
+            action={scene.action}
+            durationInFrames={scene.durationInFrames}
+            flyIn={scene.flyIn}
+          />
         </Sequence>
       ))}
 
