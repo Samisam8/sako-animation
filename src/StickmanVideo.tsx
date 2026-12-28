@@ -342,7 +342,13 @@ const SceneLayer: React.FC<{
           justifyContent: 'center',
         }}
       >
-        <SakoCharacter action={action} fps={8} size={550} breathe />
+        <SakoCharacter
+          action={action}
+          durationInFrames={durationInFrames}
+          fps={8}
+          size={550}
+          breathe
+        />
       </div>
     </AbsoluteFill>
   );

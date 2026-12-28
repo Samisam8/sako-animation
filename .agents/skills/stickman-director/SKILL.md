@@ -50,17 +50,18 @@ The original `frames/`, `smooth/` and `sheets/` folders stay in the repo: do not
 ```tsx
 import {SakoCharacter} from './components/SakoCharacter';
 
-<SakoCharacter action="talk" fps={8} size={550} />
+<SakoCharacter action="talk" durationInFrames={105} size={550} />
 ```
 
 Props:
 
 - `action` — one of the 21 names above (typed as `SakoAction`).
-- `fps` — speed of the original 8-frame action, default `8`. At 30 video fps, `fps={8}` plays the whole action once in about 1 second (30 video frames, 29 smooth frames at 30 fps). Use 8–10.
+- `durationInFrames` — length of the scene in frames. Pass the scene's `durationInFrames` so the action stretches over the whole line: smooth frame `00` starts on scene frame 0 and the last pose (smooth frame `28`) arrives on the last scene frame. Every smooth frame is spread evenly (for example 105 frames → about 3.6 video frames per smooth frame), with no loop and no speed-up.
+- `fps` — fallback speed when `durationInFrames` is not given, default `8` (about 1 second for the whole 8-frame action).
 - `size` — square container size in pixels, default `550`.
-- `breathe` — default `true`. After the action ends, Sako holds the last pose and adds a very small breathing/bob (scale + 4 px bob, about a 2.6 s cycle).
+- `breathe` — default `true`. Only applies when a scene outlasts the action: Sako holds the last pose with a very small breathing/bob. If the last pose lands on the last scene frame, the breath has no visible effect.
 
-The action plays exactly ONCE and never loops. After it ends, the last pose is held with the subtle breathing motion.
+The action plays exactly ONCE and never loops. The component cross-fades each smooth frame into the next one so the slow motion on long lines looks continuous.
 The component renders a fixed `size × size` container with `objectFit: 'contain'` and `objectPosition: 'bottom center'`.
 This keeps Sako's feet locked at bottom center with zero vertical jitter when switching actions.
 Put Sako at bottom center (for example `paddingBottom: 96`) and never show two actions at the same time: wrap each action in its own `<Sequence>` with non-overlapping `from` / `durationInFrames`. Each scene fades in and out (`SCENE_FADE_FRAMES = 10` in `StickmanVideo.tsx`) so the action change is smooth with no hard cut.
@@ -89,7 +90,7 @@ Put Sako at bottom center (for example `paddingBottom: 96`) and never show two a
    - Add `<Audio src={staticFile("audio/sako-voice.mp3")} />` from `remotion`.
    - Split the narration into a `CAPTIONS` array: `{from, to, text}` in frames (30 fps). Use the exact script lines, in English.
    - Animate captions with `spring` or fade + slide inside a `<Sequence from={from} durationInFrames={to - from}>`.
-   - Map each script beat to one Sako action inside its own `<Sequence>`. Only one action visible at a time. Each action plays once (~1 s) then holds its last pose with subtle breathing until the caption ends.
+   - Map each script beat to one Sako action inside its own `<Sequence>`. Only one action visible at a time. Each action stretches over its whole caption line (frame 0 → smooth 0, last frame → smooth 28) and never loops.
    - Keep the dark navy/black cyber-tech background with cyan grid accents so it matches Sako's crystals.
    - Keep captions big, bold and readable on 1080 × 1920 (Sako sits at bottom center, captions above).
 4. **Update the duration** in `src/video-config.ts` (`DURATION_IN_FRAMES` in `src/Root.tsx` uses it):
