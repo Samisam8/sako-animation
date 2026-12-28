@@ -60,14 +60,14 @@ jobs:
           CI: 'true'
 
       - name: Make video contact sheet and consecutive frame strips
+        continue-on-error: true
         run: |
-          set -e
           mkdir -p preview
-          ffmpeg -v error -y -i out/video.mp4 -vf "select='eq(n\,0)+eq(n\,30)+eq(n\,60)+eq(n\,90)+eq(n\,120)+eq(n\,150)+eq(n\,180)+eq(n\,210)+eq(n\,240)+eq(n\,270)+eq(n\,300)+eq(n\,330)+eq(n\,360)+eq(n\,390)+eq(n\,420)+eq(n\,449)',scale=270:480,tile=4x4" -vsync 0 -frames:v 1 preview/video-contact.png
-          ffmpeg -v error -y -i out/video.mp4 -vf "select='between(n\,20\,27)',scale=200:356,tile=8x1" -vsync 0 -frames:v 1 preview/video-fly-strip.png
-          ffmpeg -v error -y -i out/video.mp4 -vf "select='between(n\,160\,167)',scale=200:356,tile=8x1" -vsync 0 -frames:v 1 preview/video-talk-strip.png
-          ffmpeg -v error -y -i out/video.mp4 -vf "select='between(n\,290\,297)',scale=200:356,tile=8x1" -vsync 0 -frames:v 1 preview/video-code-strip.png
-          ffmpeg -v error -y -i out/video.mp4 -vf "select='between(n\,392\,399)',scale=200:356,tile=8x1" -vsync 0 -frames:v 1 preview/video-excited-strip.png
+          ffmpeg -hide_banner -y -i out/video.mp4 -vf "select='eq(n,0)+eq(n,30)+eq(n,60)+eq(n,90)+eq(n,120)+eq(n,150)+eq(n,180)+eq(n,210)+eq(n,240)+eq(n,270)+eq(n,300)+eq(n,330)+eq(n,360)+eq(n,390)+eq(n,420)+eq(n,449)',scale=270:480,tile=4x4" -frames:v 1 preview/video-contact.png
+          ffmpeg -hide_banner -y -i out/video.mp4 -vf "select='between(n,20,27)',scale=200:356,tile=8x1" -frames:v 1 preview/video-fly-strip.png
+          ffmpeg -hide_banner -y -i out/video.mp4 -vf "select='between(n,160,167)',scale=200:356,tile=8x1" -frames:v 1 preview/video-talk-strip.png
+          ffmpeg -hide_banner -y -i out/video.mp4 -vf "select='between(n,290,297)',scale=200:356,tile=8x1" -frames:v 1 preview/video-code-strip.png
+          ffmpeg -hide_banner -y -i out/video.mp4 -vf "select='between(n,392,399)',scale=200:356,tile=8x1" -frames:v 1 preview/video-excited-strip.png
           ls -la preview
 
       - name: Publish previews to ci-previews branch
