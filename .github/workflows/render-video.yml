@@ -7,8 +7,8 @@ on:
     paths:
       - 'src/**'
       - 'script.txt'
-      - 'public/sako/**'
-      - 'public/smooth/**'
+      - 'frames/**'
+      - 'sheets/**'
       - 'tools/**'
       - 'generate-voice.py'
       - 'package.json'
@@ -48,26 +48,8 @@ jobs:
       - name: Generate Sako voiceover
         run: python generate-voice.py
 
-      - name: Generate dense Sako frames with optical flow
-        run: python tools/interpolate.py --preview preview
-
-      - name: Publish dense frame previews to ci-previews branch
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -e
-          rm -rf /tmp/ci-previews
-          mkdir -p /tmp/ci-previews/preview
-          cp "$GITHUB_WORKSPACE"/preview/*.png /tmp/ci-previews/preview/
-          cd /tmp/ci-previews
-          git init -q
-          git checkout -q -b ci-previews
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add preview
-          git commit -qm "Update dense Sako frame previews" || true
-          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-previews
+      - name: Cut Sako rig parts from the original sheet
+        run: python tools/rig.py --preview preview
 
       - name: Install npm packages
         run: npm install --no-audit --no-fund
@@ -76,6 +58,36 @@ jobs:
         run: npx remotion render src/index.ts StickmanMain out/video.mp4
         env:
           CI: 'true'
+
+      - name: Make video contact sheet and consecutive frame strips
+        run: |
+          set -e
+          mkdir -p preview
+          ffmpeg -v error -y -i out/video.mp4 -vf "select='eq(n\,0)+eq(n\,30)+eq(n\,60)+eq(n\,90)+eq(n\,120)+eq(n\,150)+eq(n\,180)+eq(n\,210)+eq(n\,240)+eq(n\,270)+eq(n\,300)+eq(n\,330)+eq(n\,360)+eq(n\,390)+eq(n\,420)+eq(n\,449)',scale=270:480,tile=4x4" -vsync 0 -frames:v 1 preview/video-contact.png
+          ffmpeg -v error -y -i out/video.mp4 -vf "select='between(n\,20\,27)',scale=200:356,tile=8x1" -vsync 0 -frames:v 1 preview/video-fly-strip.png
+          ffmpeg -v error -y -i out/video.mp4 -vf "select='between(n\,160\,167)',scale=200:356,tile=8x1" -vsync 0 -frames:v 1 preview/video-talk-strip.png
+          ffmpeg -v error -y -i out/video.mp4 -vf "select='between(n\,290\,297)',scale=200:356,tile=8x1" -vsync 0 -frames:v 1 preview/video-code-strip.png
+          ffmpeg -v error -y -i out/video.mp4 -vf "select='between(n\,392\,399)',scale=200:356,tile=8x1" -vsync 0 -frames:v 1 preview/video-excited-strip.png
+          ls -la preview
+
+      - name: Publish previews to ci-previews branch
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          rm -rf /tmp/ci-previews
+          mkdir -p /tmp/ci-previews/preview /tmp/ci-previews/rig
+          cp "$GITHUB_WORKSPACE"/preview/*.png /tmp/ci-previews/preview/
+          cp "$GITHUB_WORKSPACE"/public/rig/*.png /tmp/ci-previews/rig/
+          cd /tmp/ci-previews
+          git init -q
+          git checkout -q -b ci-previews
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add preview rig
+          git commit -qm "Update Sako rig previews and video previews" || true
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-previews
 
       - name: Upload rendered video
         uses: actions/upload-artifact@v4

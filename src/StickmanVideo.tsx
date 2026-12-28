@@ -28,7 +28,6 @@ type Scene = {
   from: number;
   durationInFrames: number;
   action: SakoAction;
-  poseCount: number;
   flyIn?: boolean;
 };
 
@@ -57,12 +56,13 @@ const CAPTIONS: Caption[] = [
 ];
 
 // One action visible at a time, covering the full 450 frames (15 s).
-// poseCount = dense poses from tools/interpolate.py (about 20 poses/second).
+// Sako is a code-driven rig: every frame is built from the cut parts in
+// public/rig/ with keyframes and easing (tools/rig.py cuts the parts).
 const SCENES: Scene[] = [
-  {from: 0, durationInFrames: 129, action: 'fly', poseCount: 86, flyIn: true},
-  {from: 129, durationInFrames: 105, action: 'talk', poseCount: 70},
-  {from: 234, durationInFrames: 132, action: 'code', poseCount: 88},
-  {from: 366, durationInFrames: 84, action: 'excited', poseCount: 56},
+  {from: 0, durationInFrames: 129, action: 'fly', flyIn: true},
+  {from: 129, durationInFrames: 105, action: 'talk'},
+  {from: 234, durationInFrames: 132, action: 'code'},
+  {from: 366, durationInFrames: 84, action: 'excited'},
 ];
 
 const CyberBackground: React.FC = () => {
@@ -305,9 +305,8 @@ const SCENE_FADE_FRAMES = 10;
 const SceneLayer: React.FC<{
   action: SakoAction;
   durationInFrames: number;
-  poseCount: number;
   flyIn?: boolean;
-}> = ({action, durationInFrames, poseCount, flyIn = false}) => {
+}> = ({action, durationInFrames, flyIn = false}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
 
@@ -329,16 +328,14 @@ const SceneLayer: React.FC<{
   );
   const opacity = fadeIn * fadeOut;
 
-  // The action ends before the fade starts, so the last pose is shown fully
-  // (opacity 1) and then holds while the scene fades out.
-  const actionFrames = Math.max(1, durationInFrames - SCENE_FADE_FRAMES);
-
+  // The action runs through the whole scene (no freeze), so the rig keeps
+  // moving smoothly while the scene fades out.
   return (
     <AbsoluteFill
       style={{
         alignItems: 'center',
         justifyContent: 'flex-end',
-        paddingBottom: 96,
+        paddingBottom: 56,
       }}
     >
       <div
@@ -351,10 +348,8 @@ const SceneLayer: React.FC<{
       >
         <SakoCharacter
           action={action}
-          durationInFrames={actionFrames}
-          poseCount={poseCount}
-          size={550}
-          breathe
+          durationInFrames={durationInFrames}
+          size={600}
         />
       </div>
     </AbsoluteFill>
@@ -382,7 +377,6 @@ export const StickmanVideo: React.FC = () => {
           <SceneLayer
             action={scene.action}
             durationInFrames={scene.durationInFrames}
-            poseCount={scene.poseCount}
             flyIn={scene.flyIn}
           />
         </Sequence>
