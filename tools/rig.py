@@ -261,7 +261,9 @@ def parts_preview(part_prem, out_path):
     cols, rows = 4, 3
     cw, ch = 200, 300
     pad = 10
-    sheet = bg_plate(cols * (cw + pad) + pad, rows * (ch + pad) + pad)[..., :3]
+    sheet = np.ascontiguousarray(
+        bg_plate(cols * (cw + pad) + pad, rows * (ch + pad) + pad)[..., :3]
+    )
     names = [name for name, _ in PARTS]
     for i, name in enumerate(names):
         small = cv2.resize(part_prem[name], (cw, ch), interpolation=cv2.INTER_AREA)
@@ -270,9 +272,14 @@ def parts_preview(part_prem, out_path):
         x = pad + c * (cw + pad)
         cell = small[..., :3] + sheet[y:y + ch, x:x + cw] * (1.0 - small[..., 3:4])
         sheet[y:y + ch, x:x + cw] = cell
-        cv2.putText(sheet, name, (x + 8, y + 24), cv2.FONT_HERSHEY_SIMPLEX,
-                    0.7, (0.9, 0.95, 1.0), 2, cv2.LINE_AA)
-    cv2.imwrite(out_path, (np.clip(sheet, 0, 1) * 255 + 0.5).astype(np.uint8))
+    out = np.ascontiguousarray((np.clip(sheet, 0, 1) * 255 + 0.5).astype(np.uint8))
+    for i, name in enumerate(names):
+        r, c = divmod(i, cols)
+        y = pad + r * (ch + pad)
+        x = pad + c * (cw + pad)
+        cv2.putText(out, name, (x + 8, y + 24), cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7, (255, 242, 230), 2, cv2.LINE_AA)
+    cv2.imwrite(out_path, out)
 
 
 def assembled(part_prem, scale=1.0):
