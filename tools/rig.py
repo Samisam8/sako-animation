@@ -250,11 +250,17 @@ def over(dst, src):
     return dst
 
 
-def bg_plate(w, h, bgr=(43, 26, 11)):
+def bg_plate(w, h, rgb=(11, 26, 43)):
     plate = np.empty((h, w, 4), np.float32)
-    plate[..., :3] = np.array(bgr, np.float32) / 255.0  # B, G, R
+    plate[..., :3] = np.array(rgb, np.float32) / 255.0  # R, G, B
     plate[..., 3] = 1.0
     return plate
+
+
+def to_bgr(img):
+    """Float RGB (0..1) -> contiguous uint8 BGR for cv2.imwrite."""
+    u8 = (np.clip(img[..., :3], 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
+    return np.ascontiguousarray(u8[..., ::-1])
 
 
 def parts_preview(part_prem, out_path):
@@ -272,13 +278,13 @@ def parts_preview(part_prem, out_path):
         x = pad + c * (cw + pad)
         cell = small[..., :3] + sheet[y:y + ch, x:x + cw] * (1.0 - small[..., 3:4])
         sheet[y:y + ch, x:x + cw] = cell
-    out = np.ascontiguousarray((np.clip(sheet, 0, 1) * 255 + 0.5).astype(np.uint8))
+    out = to_bgr(sheet)
     for i, name in enumerate(names):
         r, c = divmod(i, cols)
         y = pad + r * (ch + pad)
         x = pad + c * (cw + pad)
         cv2.putText(out, name, (x + 8, y + 24), cv2.FONT_HERSHEY_SIMPLEX,
-                    0.7, (255, 242, 230), 2, cv2.LINE_AA)
+                    0.7, (230, 242, 255), 2, cv2.LINE_AA)
     cv2.imwrite(out_path, out)
 
 
@@ -290,10 +296,6 @@ def assembled(part_prem, scale=1.0):
         canvas = cv2.resize(canvas, (int(W * scale), int(H * scale)),
                             interpolation=cv2.INTER_AREA)
     return canvas
-
-
-def to_bgr(img):
-    return (np.clip(img[..., :3], 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
 
 
 def main():
