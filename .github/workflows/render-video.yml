@@ -43,17 +43,17 @@ jobs:
           python-version: '3.11'
 
       - name: Ensure rig sheets are in the repo
-        # One-time bootstrap: the 4 source sheets were delivered as temporary
+        # One-time bootstrap: the 4 source sheets were delivered as file-sharing
         # links. When they are missing, fetch them, check the exact sizes and
         # commit them to main so every later run slices from the repo.
         if: hashFiles('sheets/rig/hands.jpg', 'sheets/rig/limbs.jpg', 'sheets/rig/body.jpg', 'sheets/rig/face.jpg') == ''
         run: |
           set -e
           mkdir -p sheets/rig
-          curl -fsSL --retry 4 -o sheets/rig/hands.jpg "https://tmpfiles.org/dl/1798486643.53260e15e824aa9e/wIACErZvYpZS/image_cf64f1bf.jpg"
-          curl -fsSL --retry 4 -o sheets/rig/limbs.jpg "https://tmpfiles.org/dl/1798486644.8039fb796027997a/w7AAEeZBYWcr/image_a159e78c.jpg"
-          curl -fsSL --retry 4 -o sheets/rig/body.jpg "https://tmpfiles.org/dl/1798486645.03b4e1ef343ad1a6/wBAFEfZwYxnr/image_1482330b.jpg"
-          curl -fsSL --retry 4 -o sheets/rig/face.jpg "https://tmpfiles.org/dl/1798486645.b79c59b83721ee98/wCAUE6Zb3fxn/image_1f4e0095.jpg"
+          curl -fsSL --retry 4 -o sheets/rig/hands.jpg "https://envs.sh/XTkKY9Qr.jpg"
+          curl -fsSL --retry 4 -o sheets/rig/limbs.jpg "https://envs.sh/kExiUmHm.jpg"
+          curl -fsSL --retry 4 -o sheets/rig/body.jpg "https://envs.sh/TckqRxOk.jpg"
+          curl -fsSL --retry 4 -o sheets/rig/face.jpg "https://envs.sh/fDNMh2lA.jpg"
           test "$(stat -c%s sheets/rig/hands.jpg)" = "374507"
           test "$(stat -c%s sheets/rig/limbs.jpg)" = "436499"
           test "$(stat -c%s sheets/rig/body.jpg)" = "384293"
