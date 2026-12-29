@@ -42,24 +42,49 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Ensure rig sheets are in the repo
+        # One-time bootstrap: the 4 source sheets were delivered as temporary
+        # links. When they are missing, fetch them, check the exact sizes and
+        # commit them to main so every later run slices from the repo.
+        if: hashFiles('sheets/rig/hands.jpg', 'sheets/rig/limbs.jpg', 'sheets/rig/body.jpg', 'sheets/rig/face.jpg') == ''
+        run: |
+          set -e
+          mkdir -p sheets/rig
+          curl -fsSL --retry 4 -o sheets/rig/hands.jpg "https://tmpfiles.org/dl/1798486643.53260e15e824aa9e/wIACErZvYpZS/image_cf64f1bf.jpg"
+          curl -fsSL --retry 4 -o sheets/rig/limbs.jpg "https://tmpfiles.org/dl/1798486644.8039fb796027997a/w7AAEeZBYWcr/image_a159e78c.jpg"
+          curl -fsSL --retry 4 -o sheets/rig/body.jpg "https://tmpfiles.org/dl/1798486645.03b4e1ef343ad1a6/wBAFEfZwYxnr/image_1482330b.jpg"
+          curl -fsSL --retry 4 -o sheets/rig/face.jpg "https://tmpfiles.org/dl/1798486645.b79c59b83721ee98/wCAUE6Zb3fxn/image_1f4e0095.jpg"
+          test "$(stat -c%s sheets/rig/hands.jpg)" = "374507"
+          test "$(stat -c%s sheets/rig/limbs.jpg)" = "436499"
+          test "$(stat -c%s sheets/rig/body.jpg)" = "384293"
+          test "$(stat -c%s sheets/rig/face.jpg)" = "210682"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sheets/rig
+          git commit -qm "Add Sako rig source sheets from the temporary links [skip ci]"
+          git push -q origin "HEAD:main"
+
       - name: Install Python tools
         run: python -m pip install --upgrade pip edge-tts numpy opencv-python-headless
 
       - name: Generate Sako voiceover
         run: python generate-voice.py
 
-      - name: Cut Sako rig parts from the original sheet
-        run: python tools/rig.py --preview preview
+      - name: Measure voice loudness for lip-sync
+        run: python tools/voice_envelope.py
+
+      - name: Slice the modular rig sheets
+        run: python tools/slice_rig.py --preview preview
 
       - name: Install npm packages
         run: npm install --no-audit --no-fund
 
-      - name: Render video
+      - name: Render video (60 fps)
         run: npx remotion render src/index.ts StickmanMain out/video.mp4
         env:
           CI: 'true'
 
-      - name: Make video contact sheet and consecutive frame strips
+      - name: Make video contact sheet, pose stills and consecutive frame strips
         run: python tools/previews.py --video out/video.mp4 --out preview
 
       - name: Publish previews to ci-previews branch
@@ -69,16 +94,16 @@ jobs:
         run: |
           set -e
           rm -rf /tmp/ci-previews
-          mkdir -p /tmp/ci-previews/preview /tmp/ci-previews/rig
+          mkdir -p /tmp/ci-previews/preview
           cp "$GITHUB_WORKSPACE"/preview/*.png /tmp/ci-previews/preview/
-          cp "$GITHUB_WORKSPACE"/public/rig/*.png /tmp/ci-previews/rig/
+          cp -r "$GITHUB_WORKSPACE"/public/sako-rig /tmp/ci-previews/sako-rig
           cd /tmp/ci-previews
           git init -q
           git checkout -q -b ci-previews
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add preview rig
-          git commit -qm "Update Sako rig previews and video previews" || true
+          git add preview sako-rig
+          git commit -qm "Update Sako rig parts and video previews"
           git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-previews
 
       - name: Upload rendered video

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build review images from the rendered Sako video.
+"""Build review images from the rendered Sako video (60 fps, 720 frames).
 
-  video-contact.png         16 frames across the whole video (4x4)
-  video-<action>-strip.png  8 consecutive frames for each action (8x1)
+  video-contact.png        16 frames across the whole video (4x4)
+  video-poses.png          4 big stills, one per showcase preset (2x2)
+  video-<preset>-strip.png 8 consecutive frames per preset (8x1)
 
 Reads out/video.mp4 with OpenCV (no system ffmpeg needed) and writes PNGs to
 the --out directory. Requires: numpy, opencv-python-headless.
@@ -15,13 +16,19 @@ import os
 import cv2
 import numpy as np
 
-CONTACT_FRAMES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330,
-                  360, 390, 420, 449]
+CONTACT_FRAMES = [0, 48, 96, 144, 192, 240, 288, 336, 384, 432, 480, 528,
+                  576, 624, 672, 719]
+POSE_FRAMES = [
+    ("idle", 60),
+    ("walk", 198),
+    ("talk_explain", 420),
+    ("excited_jump", 588),
+]
 STRIPS = {
-    "fly": list(range(20, 28)),
-    "talk": list(range(160, 168)),
-    "code": list(range(290, 298)),
-    "excited": list(range(392, 400)),
+    "idle": list(range(40, 48)),
+    "walk": list(range(150, 158)),
+    "talk": list(range(330, 338)),
+    "excited": list(range(580, 588)),
 }
 
 
@@ -60,6 +67,7 @@ def main():
     args = parser.parse_args()
 
     wanted = list(CONTACT_FRAMES)
+    wanted.extend(f for _, f in POSE_FRAMES)
     for idx in STRIPS.values():
         wanted.extend(idx)
     frames = read_frames(args.video, wanted)
@@ -71,6 +79,12 @@ def main():
     contact = tile([frames[f] for f in present], 4, 270, 480)
     cv2.imwrite(os.path.join(args.out, "video-contact.png"), contact)
     print(f"video-contact.png: {len(present)} frames, {contact.shape[1]}x{contact.shape[0]}")
+
+    poses = [frames[f] for _, f in POSE_FRAMES if f in frames]
+    if poses:
+        pose_sheet = tile(poses, 2, 540, 960)
+        cv2.imwrite(os.path.join(args.out, "video-poses.png"), pose_sheet)
+        print(f"video-poses.png: {len(poses)} frames, {pose_sheet.shape[1]}x{pose_sheet.shape[0]}")
 
     for action, idx in STRIPS.items():
         got = [frames[f] for f in idx if f in frames]
