@@ -70,6 +70,9 @@ jobs:
       - name: Generate Sako voiceover
         run: python generate-voice.py
 
+      - name: Ensure ffmpeg is available
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+
       - name: Measure voice loudness for lip-sync
         run: python tools/voice_envelope.py
 
