@@ -353,7 +353,7 @@ const ShowcaseCharacter: React.FC = () => {
         paddingBottom: 44,
       }}
     >
-      <SakoRig pose={pose} size={680} />
+      <SakoRig pose={pose} size={800} />
     </AbsoluteFill>
   );
 };

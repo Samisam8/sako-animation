@@ -56,7 +56,7 @@ J = {
 # Horizontal cut line (sheet y) through each ball joint. Pixels at or below the
 # line go to the child segment, pixels above it to the parent segment. Every
 # parent keeps the full ball around the joint (overlap) so rotations show no gap.
-CUTS = {"arm_l": 718, "arm_r": 720, "leg_l": 721, "leg_r": 722}
+CUTS = {"arm_l": 732, "arm_r": 734, "leg_l": 743, "leg_r": 744}
 
 ROOT_XY = (250, 440)
 CANVAS = (500, 750)
@@ -69,8 +69,8 @@ LAYOUT = {
         "wing_l": [-40, -162],
         "wing_r": [44, -162],
         "tail": [26, 26],
-        "arm_l": [J["shoulder_l"][0] - TORSO_PIVOT[0], J["shoulder_l"][1] - TORSO_PIVOT[1]],
-        "arm_r": [J["shoulder_r"][0] - TORSO_PIVOT[0], J["shoulder_r"][1] - TORSO_PIVOT[1]],
+        "arm_l": [-59, -166],
+        "arm_r": [69, -163],
         "leg_l": [-43, -1],
         "leg_r": [43, -1],
     },
@@ -292,7 +292,7 @@ def build_parts():
         cut = CUTS[f"leg_{side}"]
         kx, ky = J[f"knee_{side}"]
         ay = J[f"ankle_{side}"][1]
-        ball = circle((kx, ky), 18)
+        ball = circle((kx, ky), 14)
         add(f"thigh_{full}", "body", rect, "limbs",
             pivot_sheet=J[f"hip_{side}"],
             keep=lambda X, Y, c=cut, b=ball: (Y < c) | b(X, Y))
