@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Measure loudness of Sako's voiceover for lip-sync.
 
-Decodes public/audio/sako-voice.mp3 with ffmpeg (mono 16 kHz PCM) and writes
+Decodes public/audio/sako-voice.mp3 to mono 16 kHz PCM and writes
 src/animations/voiceEnvelope.json: one loudness value (0..1) per 60 fps video
 frame. The Remotion rig uses it to swap the mouth smoothly while Sako talks.
 
-Standard library only (ffmpeg must be on PATH).
+Uses the ffmpeg command line when present, otherwise the PyAV wheel (pip install av).
 Run:  python tools/voice_envelope.py
 """
 
@@ -13,6 +13,7 @@ import array
 import json
 import math
 import os
+import shutil
 import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,14 +24,45 @@ RATE = 16000
 FRAMES = 720
 
 
+def decode_mp3():
+    """Decode the voiceover to mono 16 kHz signed 16-bit PCM bytes."""
+    # 1) ffmpeg command line when it is available.
+    if shutil.which("ffmpeg"):
+        try:
+            res = subprocess.run(
+                ["ffmpeg", "-v", "error", "-i", AUDIO, "-f", "s16le", "-ac", "1",
+                 "-ar", str(RATE), "-"],
+                check=True, capture_output=True, timeout=120,
+            )
+            if res.stdout:
+                return res.stdout
+        except Exception:
+            pass
+    # 2) PyAV (pip install av) bundles FFmpeg, no system package needed.
+    try:
+        import av
+    except Exception as exc:  # pragma: no cover
+        raise SystemExit(f"cannot decode {AUDIO}: install ffmpeg or pip install av ({exc})")
+    container = av.open(AUDIO)
+    stream = container.streams.audio[0]
+    resampler = av.AudioResampler(format="s16", layout="mono", rate=RATE)
+    chunks = []
+    for frame in container.decode(stream):
+        for rf in resampler.resample(frame):
+            chunks.append(rf.to_ndarray().tobytes())
+    try:
+        for rf in resampler.resample(None):
+            chunks.append(rf.to_ndarray().tobytes())
+    except Exception:
+        pass
+    container.close()
+    return b"".join(chunks)
+
+
 def main():
     if not os.path.isfile(AUDIO):
         raise SystemExit(f"missing audio: {AUDIO}")
-    raw = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", AUDIO, "-f", "s16le", "-ac", "1",
-         "-ar", str(RATE), "-"],
-        check=True, capture_output=True,
-    ).stdout
+    raw = decode_mp3()
     pcm = array.array("h")
     pcm.frombytes(raw[: len(raw) - (len(raw) % 2)])
 
