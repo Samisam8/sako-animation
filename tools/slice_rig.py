@@ -53,14 +53,10 @@ J = {
     "wing_l": (601, 398), "wing_r": (637, 398), "tail": (623, 648),
 }
 
-# Cut lines (point E on the ball joint, second point A on the cut line).
-# Pixels on the same side of line E->A as K go to the child segment.
-CUTS = {
-    "arm_l": {"E": J["elbow_l"], "A": (128, 698), "K": J["wrist_l"], "ball": 14},
-    "arm_r": {"E": J["elbow_r"], "A": (242, 700), "K": J["wrist_r"], "ball": 14},
-    "leg_l": {"E": J["knee_l"], "A": (370, 738), "K": J["ankle_l"], "ball": 16},
-    "leg_r": {"E": J["knee_r"], "A": (562, 739), "K": J["ankle_r"], "ball": 16},
-}
+# Horizontal cut line (sheet y) through each ball joint. Pixels at or below the
+# line go to the child segment, pixels above it to the parent segment. Every
+# parent keeps the full ball around the joint (overlap) so rotations show no gap.
+CUTS = {"arm_l": 718, "arm_r": 720, "leg_l": 721, "leg_r": 722}
 
 ROOT_XY = (250, 440)
 CANVAS = (500, 750)
@@ -233,21 +229,6 @@ def save_png(path, prem):
     cv2.imwrite(path, out, [cv2.IMWRITE_PNG_COMPRESSION, 9])
 
 
-def line_side(E, A, K):
-    """Boolean function: True when a point is on the same side of line E->A as K."""
-    ex, ey = E
-    ax, ay = A
-    dx, dy = ax - ex, ay - ey
-    s = dx * (K[1] - ey) - dy * (K[0] - ex)
-    sign = 1.0 if s >= 0 else -1.0
-
-    def fn(X, Y):
-        c = dx * (Y - ey) - dy * (X - ex)
-        return (c * sign) >= 0
-
-    return fn
-
-
 def circle(E, r):
     ex, ey = E
 
@@ -294,31 +275,31 @@ def build_parts():
         add(name, "body", rect, "core", pivot_sheet=pivot)
 
     # Limbs split at ball joints (arms: shoulder/elbow/wrist, legs: hip/knee/ankle)
-    for side in ("l", "r"):
+    for side, full in (("l", "left"), ("r", "right")):
         rect = ARM_RECTS[f"arm_{side}"]
         cut = CUTS[f"arm_{side}"]
-        child = line_side(cut["E"], cut["A"], cut["K"])
-        ball = circle(cut["E"], cut["ball"])
+        ex, ey = J[f"elbow_{side}"]
+        ball = circle((ex, ey), 16)
         wy = J[f"wrist_{side}"][1]
-        add(f"upper_arm_{side}", "body", rect, "limbs",
+        add(f"upper_arm_{full}", "body", rect, "limbs",
             pivot_sheet=J[f"shoulder_{side}"],
-            keep=lambda X, Y, c=child, b=ball: (~c(X, Y)) | b(X, Y))
-        add(f"forearm_{side}", "body", rect, "limbs",
+            keep=lambda X, Y, c=cut, b=ball: (Y < c) | b(X, Y))
+        add(f"forearm_{full}", "body", rect, "limbs",
             pivot_sheet=J[f"elbow_{side}"],
-            keep=lambda X, Y, c=child, w=wy: c(X, Y) & (Y < w))
+            keep=lambda X, Y, c=cut, w=wy: (Y >= c) & (Y < w))
 
         rect = LEG_RECTS[f"leg_{side}"]
         cut = CUTS[f"leg_{side}"]
-        child = line_side(cut["E"], cut["A"], cut["K"])
-        ball = circle(cut["E"], cut["ball"])
+        kx, ky = J[f"knee_{side}"]
         ay = J[f"ankle_{side}"][1]
-        add(f"thigh_{side}", "body", rect, "limbs",
+        ball = circle((kx, ky), 18)
+        add(f"thigh_{full}", "body", rect, "limbs",
             pivot_sheet=J[f"hip_{side}"],
-            keep=lambda X, Y, c=child, b=ball: (~c(X, Y)) | b(X, Y))
-        add(f"shin_{side}", "body", rect, "limbs",
+            keep=lambda X, Y, c=cut, b=ball: (Y < c) | b(X, Y))
+        add(f"shin_{full}", "body", rect, "limbs",
             pivot_sheet=J[f"knee_{side}"],
-            keep=lambda X, Y, c=child, a=ay: c(X, Y) & (Y < a))
-        add(f"foot_{side}", "body", rect, "limbs",
+            keep=lambda X, Y, c=cut, a=ay: (Y >= c) & (Y < a))
+        add(f"foot_{full}", "body", rect, "limbs",
             pivot_sheet=J[f"ankle_{side}"],
             keep=lambda X, Y, a=ay: Y >= a)
 
@@ -431,22 +412,22 @@ def assembled_canvas(parts):
     place(canvas, parts, "wing_right", *at(*A["wing_r"]))
     place(canvas, parts, "tail", *at(*A["tail"]))
 
-    for side in ("l", "r"):
+    for side, full in (("l", "left"), ("r", "right")):
         hx, hy = at(*A[f"leg_{side}"])
         kx, ky = hx + L[f"knee_{side}"][0], hy + L[f"knee_{side}"][1]
         ax, ay = kx + L[f"ankle_{side}"][0], ky + L[f"ankle_{side}"][1]
-        place(canvas, parts, f"thigh_{side}", hx, hy)
-        place(canvas, parts, f"shin_{side}", kx, ky)
-        place(canvas, parts, f"foot_{side}", ax, ay)
+        place(canvas, parts, f"thigh_{full}", hx, hy)
+        place(canvas, parts, f"shin_{full}", kx, ky)
+        place(canvas, parts, f"foot_{full}", ax, ay)
 
     place(canvas, parts, "torso", rx, ry)
 
-    for side in ("l", "r"):
+    for side, full in (("l", "left"), ("r", "right")):
         sx, sy = at(*A[f"arm_{side}"])
         ex, ey = sx + L[f"elbow_{side}"][0], sy + L[f"elbow_{side}"][1]
         wx, wy = ex + L[f"wrist_{side}"][0], ey + L[f"wrist_{side}"][1]
-        place(canvas, parts, f"upper_arm_{side}", sx, sy)
-        place(canvas, parts, f"forearm_{side}", ex, ey)
+        place(canvas, parts, f"upper_arm_{full}", sx, sy)
+        place(canvas, parts, f"forearm_{full}", ex, ey)
         hand = parts["relaxed"]
         hs = L["hand_len"] / max(hand["w"], hand["h"])
         place(canvas, parts, "relaxed", wx, wy, scale=hs)
