@@ -74,14 +74,7 @@ jobs:
         run: python tools/voice_envelope.py
 
       - name: Slice the modular rig sheets
-        run: |
-          set -o pipefail
-          python tools/slice_rig.py --preview preview 2>&1 | tee /tmp/slice.log
-
-      - name: Report debug logs
-        if: failure()
-        run: |
-          curl -s --max-time 20 --data-binary @/tmp/slice.log https://ntfy.sh/sako_rig_debug_4471 >/dev/null || true
+        run: python tools/slice_rig.py --preview preview
 
       - name: Install npm packages
         run: npm install --no-audit --no-fund
