@@ -337,7 +337,11 @@ def write_meta(parts):
         "export const RIG = {",
     ]
     for name in order:
-        d = parts[name]
+        src_name = name
+        for prefix in ("hand_", "eye_", "mouth_"):
+            if src_name.startswith(prefix) and src_name not in parts:
+                src_name = src_name[len(prefix):]
+        d = parts[src_name]
         lines.append(
             f"  {name}: {{src: {json.dumps(d['src'])}, w: {d['w']}, h: {d['h']}, "
             f"pivot: [{d['pivot'][0]}, {d['pivot'][1]}]}},"
